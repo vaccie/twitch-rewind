@@ -107,3 +107,7 @@
 .trw-chat-foot {
   padding: 8px 12px; font-size: 12px; color: #adadb8; border-top: 1px solid rgba(127,127,127,.3);
 }
+.trw-gap {
+  position: absolute; top: 0; bottom: 0; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(45deg, rgba(0,0,0,.55) 0 4px, rgba(255,255,255,.2) 4px 8px);
+}

@@ -15,7 +15,10 @@ then press **Back to live** to return to the stream. While you are behind, you c
 show the chat from the moment you are watching.
 
 Twitch has its own Stream Rewind, but only on channels where the streamer turned it on. Twitch Rewind
-works on any live stream whose channel saves VODs.
+works on any live stream whose channel saves VODs. On channels that **don't** save VODs, it falls back
+to a **local rewind**: it records the stream in your browser while you watch, so you can still go back
+over the part you have seen. The recording is kept on disk, so it survives a reload, a closed tab or a
+visit to another channel, and each channel keeps its own.
 
 ## How it works
 
@@ -46,6 +49,38 @@ works on any live stream whose channel saves VODs.
    after the stream ends, so during a live the tooltip shows only the time. The extension tries again
    every 5 minutes.
 
+### Local rewind (channels without VODs)
+
+When a channel does not save VODs (or its VOD is sub-only and you are not subscribed), there is no VOD to
+play. The extension then records the live stream itself:
+
+1. It asks GQL for a `streamPlaybackAccessToken` and reads the live master playlist from
+   `usher.ttvnw.net/api/channel/hls/<channel>.m3u8`, exactly as the Twitch player would.
+2. It polls the chosen rendition's media playlist every two seconds and writes each new segment to
+   IndexedDB (database `trw-rewind` on `twitch.tv`), tagged with its `PROGRAM-DATE-TIME`. Only the list
+   of segments stays in memory, so RAM use stays low. It keeps a rolling window (2 hours by default) and
+   deletes the oldest segments once the window or the size cap is reached. Twitch's stitched ads are
+   detected and left out.
+3. The seek bar runs from the oldest recorded moment to the live point, and the rewind player is fed
+   from the recording through a custom hls.js loader (a sliding live playlist with `MEDIA-SEQUENCE` /
+   `DISCONTINUITY-SEQUENCE`, so positions stay correct as old segments fall off).
+4. The chat is recorded too, over an anonymous read-only IRC connection
+   (`wss://irc-ws.chat.twitch.tv`), saved with the video and replayed in sync with it.
+
+Each recording belongs to one channel and one stream. Only the channel you have open is recorded: when
+you come back to a channel during the same stream, what was recorded before is still there. The time
+the page was closed (and any ad break) is a hole in the recording, drawn hatched on the seek bar; a click
+inside a hole jumps to its end, and playback skips over it. If the same channel is open in two tabs, only
+one of them records (a Web Lock per recording) and the other reads what it writes.
+
+Recordings are deleted when the same channel starts a new stream, when they have not been touched for
+12 hours, and, oldest first, when all of them together pass the total cap (4 GB by default). If
+IndexedDB is not available (for example, storage is blocked for `twitch.tv`), the recording is kept in
+memory instead, capped at 512 MB, and lost on reload.
+
+This only covers the time you had the channel open: you cannot go back before you first opened it. It
+does not recover anything Twitch has not kept, and it does not get around sub-only restrictions.
+
 ## Installation
 
 The extension is not in the Chrome Web Store.
@@ -71,23 +106,37 @@ with each release.
 | `←` (live) | With the mouse on the player, start the rewind 10 s before the VOD's end |
 
 The rewind player also has volume, speed (1x to 2x, to catch up), quality (up to Source) and fullscreen.
-The **Chat** button switches between the VOD chat and the live chat. The interface is in Italian when
-the browser is in Italian, in English otherwise.
+The **Chat** button switches between the VOD chat and the live chat. In local-rewind mode, the quality
+menu picks what gets recorded from then on, and the chat panel shows the recorded chat. The interface is
+in Italian when the browser is in Italian, in English otherwise.
 
 Settings are kept in `localStorage` on `twitch.tv`:
 
-| Key           | Meaning                                         |
-| ------------- | ----------------------------------------------- |
-| `trw-chat`    | Chat shown while rewinding: `"vod"` or `"live"` |
-| `trw-quality` | Last quality picked (height in pixels, or `-1` for Auto) |
+| Key                  | Meaning                                                      |
+| -------------------- | ------------------------------------------------------------ |
+| `trw-chat`           | Chat shown while rewinding: `"vod"` or `"live"`              |
+| `trw-quality`        | Last quality picked for a VOD (height in pixels, or `-1` for Auto) |
+| `trw-buffer`         | Whether local rewind is on when there is no VOD (default `true`) |
+| `trw-buffer-minutes` | Minutes of stream to keep per channel (default `120`)       |
+| `trw-buffer-quality` | Recording height in pixels, or `0` for Source (default `480`) |
+| `trw-buffer-mb`      | Size cap of one channel's recording, in MB (default `2048`) |
+| `trw-buffer-total-mb` | Size cap of all recordings together, in MB (default `4096`) |
 | `trw-volume`  | Volume of the rewind player                     |
 | `trw-muted`   | Whether the rewind player is muted              |
 
 ## Limitations
 
-- Channels that don't save VODs can't be rewound.
+- On channels that don't save VODs, the rewind is local and only goes back to when you opened the page.
+  Nothing from before that is recoverable, because Twitch never recorded it.
+- Local rewind downloads the stream a second time (once for Twitch's player, once for the recording), so
+  it uses extra bandwidth, and it takes disk space: about 11 MB per minute at 480p (1.3 GB for two hours),
+  about 25 MB per minute at 720p60. Lower `trw-buffer-quality`, `trw-buffer-minutes` or the size caps
+  if that is a problem.
+- Ad breaks, time with the page closed and network drops are holes in a local recording.
+- Clearing the site data of `twitch.tv` deletes the local recordings, and Chrome may delete them on its
+  own when the disk is almost full.
 - Sub-only VODs can be rewound only if you are subscribed and signed in. The extension does not get
-  around that restriction.
+  around that restriction; on a sub-only channel it falls back to the local rewind instead.
 - The last part of the stream (usually under a minute) is not in the VOD yet.
 - On a very busy chat, the VOD chat can miss some messages: each request returns about 60 of them.
 - Seek previews are usually missing while the stream is live.
@@ -102,7 +151,9 @@ There is no build step. The extension is plain JavaScript and CSS:
 - `extension/manifest.json`: Manifest V3, no permissions, one content script on `https://www.twitch.tv/*`.
 - `extension/content.js`: everything else. `Session` follows the channel page (Twitch is a single-page
   app, so the URL is checked every 500 ms), `createSeekBar` draws the bar, `enterRewind` / `goLive` open
-  and close the rewind player, `ChatReplay` loads and shows the VOD chat.
+  and close the rewind player, `ChatReplay` loads and shows the VOD chat. `LiveBuffer` records the live
+  stream to IndexedDB (`RecDB`) for channels without a usable VOD and serves it back to hls.js, and `ChatRecorder`
+  records the live chat over IRC for that case.
 - `extension/content.css`: styles, all prefixed with `trw-`.
 - `extension/vendor/hls.min.js`: the unmodified hls.js release build.
 
@@ -114,11 +165,15 @@ To make a release, bump `version` in `manifest.json`, zip the contents of `exten
 
 ## Network requests and side effects
 
-- `https://gql.twitch.tv/gql`: stream and VOD info, the VOD access token, VOD comments and badges, with
-  the public Client-ID of the Twitch website. Your `auth-token` cookie is sent only with the access token
-  request, and only to `gql.twitch.tv`.
+- `https://gql.twitch.tv/gql`: stream and VOD info, the VOD and live access tokens, VOD comments and
+  badges, with the public Client-ID of the Twitch website. Your `auth-token` cookie is sent only with the
+  access token requests, and only to `gql.twitch.tv`.
 - `https://usher.ttvnw.net` and Twitch's VOD CDN: the VOD playlists and segments, only while the rewind
   player is open.
+- On channels without a usable VOD (local rewind): `https://usher.ttvnw.net` and Twitch's live CDN for the
+  live playlists and segments, polled while the page is open; and an anonymous, read-only IRC connection
+  to `wss://irc-ws.chat.twitch.tv` (as an anonymous `justinfan` user) to record the chat. The
+  recordings are stored in IndexedDB on `twitch.tv`, on your computer only.
 - On the page: a seek bar and, while rewinding, a player over Twitch's and a chat panel over Twitch's chat.
   While rewinding, Twitch's video is kept muted. A capture-phase `keydown` listener on `document`
   handles the shortcuts (it ignores keys typed in text fields).
