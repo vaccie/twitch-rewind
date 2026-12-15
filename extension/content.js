@@ -36,6 +36,26 @@
   };
   const q = JSON.stringify; // safe GraphQL string literal
 
+  // UI strings: Italian when the browser is in Italian, English otherwise
+  const IT = (navigator.language || '').toLowerCase().startsWith('it');
+  const T = IT ? {
+    vodChat: 'Chat del VOD', liveChatBtn: 'Chat live ↗', liveChatTitle: 'Mostra la chat live',
+    chatFoot: 'Stai rivedendo la chat di quel momento. Per scrivere torna alla chat live.',
+    deletedUser: '(utente eliminato)', noVods: 'Rewind non disponibile: lo streamer non salva i VOD',
+    subOnly: 'Rewind non disponibile: VOD riservato agli abbonati', loading: 'Caricamento rewind…',
+    behind: 'dalla diretta', play: 'Play/Pausa (spazio)', back: 'Indietro 10s (←)', fwd: 'Avanti 10s (→)',
+    mute: 'Muto (M)', chatTitle: 'Scegli quale chat vedere mentre riavvolgi', speed: 'Velocità', quality: 'Qualità',
+    goLive: '● TORNA LIVE', goLiveTitle: 'Torna alla diretta (L)', fullscreen: 'Schermo intero', source: 'Sorgente',
+  } : {
+    vodChat: 'VOD chat', liveChatBtn: 'Live chat ↗', liveChatTitle: 'Show the live chat',
+    chatFoot: 'You are watching the chat from that moment. Switch to the live chat to type.',
+    deletedUser: '(deleted user)', noVods: 'Rewind unavailable: this channel does not save VODs',
+    subOnly: 'Rewind unavailable: VODs are for subscribers only', loading: 'Loading rewind…',
+    behind: 'behind live', play: 'Play/Pause (space)', back: 'Back 10s (←)', fwd: 'Forward 10s (→)',
+    mute: 'Mute (M)', chatTitle: 'Choose which chat to show while rewinding', speed: 'Speed', quality: 'Quality',
+    goLive: '● BACK TO LIVE', goLiveTitle: 'Back to live (L)', fullscreen: 'Fullscreen', source: 'Source',
+  };
+
   function channelFromUrl() {
     const m = location.pathname.match(/^\/([a-zA-Z0-9_]{2,25})\/?$/);
     if (!m) return null;
@@ -240,11 +260,11 @@
       this.panel = $el('div', 'trw-chat');
       this.panel.innerHTML = `
         <div class="trw-chat-head">
-          <span>Chat del VOD <b class="trw-chat-time"></b></span>
-          <button class="trw-chat-live" title="Mostra la chat live">Chat live ↗</button>
+          <span>${T.vodChat} <b class="trw-chat-time"></b></span>
+          <button class="trw-chat-live" title="${T.liveChatTitle}">${T.liveChatBtn}</button>
         </div>
         <div class="trw-chat-list"></div>
-        <div class="trw-chat-foot">Stai rivedendo la chat di quel momento. Per scrivere torna alla chat live.</div>`;
+        <div class="trw-chat-foot">${T.chatFoot}</div>`;
       this.list = this.panel.querySelector('.trw-chat-list');
       this.timeEl = this.panel.querySelector('.trw-chat-time');
       this.panel.querySelector('.trw-chat-live').addEventListener('click', () => this.s.setChatMode('live'));
@@ -289,7 +309,7 @@
         if (url) { const i = $el('img', 'trw-badge'); i.src = url; i.alt = b.setID; line.appendChild(i); }
       }
       const name = $el('span', 'trw-msg-name');
-      name.textContent = node.commenter ? node.commenter.displayName : '(utente eliminato)';
+      name.textContent = node.commenter ? node.commenter.displayName : T.deletedUser;
       if (node.message && node.message.userColor) name.style.color = node.message.userColor;
       line.appendChild(name);
       line.appendChild(document.createTextNode(': '));
@@ -397,9 +417,9 @@
     updateDisabled() {
       const root = this.ui.root;
       let msg = '';
-      if (!this.info.vod) msg = 'Rewind non disponibile: lo streamer non salva i VOD';
-      else if (this.playlist === false) msg = 'Rewind non disponibile: VOD riservato agli abbonati';
-      else if (this.playlist === null) msg = 'Caricamento rewind…';
+      if (!this.info.vod) msg = T.noVods;
+      else if (this.playlist === false) msg = T.subOnly;
+      else if (this.playlist === null) msg = T.loading;
       root.classList.toggle('trw-disabled', !!msg);
       root.dataset.msg = msg;
     }
@@ -463,24 +483,24 @@
       ov.innerHTML = `
         <video class="trw-video" playsinline></video>
         <div class="trw-spinner"></div>
-        <div class="trw-badge-top">⟲ Rewind · <span class="trw-behind"></span> dalla diretta</div>
+        <div class="trw-badge-top">⟲ Rewind · <span class="trw-behind"></span> ${T.behind}</div>
         <div class="trw-controls">
           <div class="trw-barslot"></div>
           <div class="trw-row">
-            <button class="trw-btn trw-play" title="Play/Pausa (spazio)"></button>
-            <button class="trw-btn trw-back" title="Indietro 10s (←)">↺10</button>
-            <button class="trw-btn trw-fwd" title="Avanti 10s (→)">10↻</button>
-            <button class="trw-btn trw-mute" title="Muto"></button>
+            <button class="trw-btn trw-play" title="${T.play}"></button>
+            <button class="trw-btn trw-back" title="${T.back}">↺10</button>
+            <button class="trw-btn trw-fwd" title="${T.fwd}">10↻</button>
+            <button class="trw-btn trw-mute" title="${T.mute}"></button>
             <input class="trw-vol" type="range" min="0" max="1" step="0.01">
             <span class="trw-time"></span>
             <span class="trw-spacer"></span>
-            <button class="trw-btn trw-chatbtn" title="Scegli quale chat vedere mentre riavvolgi"></button>
-            <select class="trw-select trw-speed" title="Velocità">
+            <button class="trw-btn trw-chatbtn" title="${T.chatTitle}"></button>
+            <select class="trw-select trw-speed" title="${T.speed}">
               <option value="1">1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option>
             </select>
-            <select class="trw-select trw-quality" title="Qualità"></select>
-            <button class="trw-golive" title="Torna alla diretta">● TORNA LIVE</button>
-            <button class="trw-btn trw-fs" title="Schermo intero">⛶</button>
+            <select class="trw-select trw-quality" title="${T.quality}"></select>
+            <button class="trw-golive" title="${T.goLiveTitle}">${T.goLive}</button>
+            <button class="trw-btn trw-fs" title="${T.fullscreen}">⛶</button>
           </div>
         </div>`;
       const video = ov.querySelector('.trw-video');
@@ -505,7 +525,7 @@
         const sel = $('.trw-quality');
         sel.innerHTML = '<option value="-1">Auto</option>' + hls.levels.map((l, i) => {
           const fps = l.frameRate && l.frameRate > 31 ? Math.round(l.frameRate) : '';
-          const src = l.attrs && l.attrs.VIDEO === 'chunked' ? ' (Sorgente)' : '';
+          const src = l.attrs && l.attrs.VIDEO === 'chunked' ? ` (${T.source})` : '';
           return `<option value="${i}">${l.height ? l.height + 'p' + fps : 'Audio'}${src}</option>`;
         }).join('');
         const want = store.get('quality', -1);
