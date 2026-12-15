@@ -1,0 +1,109 @@
+/* Twitch Rewind */
+.trw-livebar {
+  position: absolute; left: 12px; right: 12px; bottom: 54px; z-index: 60;
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+.trw-livebar.trw-visible, .trw-livebar:hover { opacity: 1; pointer-events: auto; }
+.trw-livebar.trw-disabled .trw-track { cursor: not-allowed; opacity: .5; }
+.trw-livebar.trw-disabled::before {
+  content: attr(data-msg); position: absolute; right: 0; bottom: 22px;
+  font: 600 12px/1.4 Inter, Roobert, "Helvetica Neue", Arial, sans-serif; color: #fff;
+  background: rgba(0,0,0,.75); padding: 3px 8px; border-radius: 4px;
+}
+.trw-livebar.trw-disabled .trw-labels { visibility: hidden; }
+.trw-livebar.trw-disabled .trw-tip { display: none !important; }
+.trw-livebar.trw-disabled .trw-track { pointer-events: none; }
+
+.trw-seek { position: relative; font: 600 13px/1.3 Inter, Roobert, "Helvetica Neue", Arial, sans-serif; color: #fff; user-select: none; }
+.trw-labels { display: flex; justify-content: space-between; margin-bottom: 4px; text-shadow: 0 1px 3px #000; }
+.trw-track { position: relative; height: 4px; background: rgba(255,255,255,.35); border-radius: 2px; cursor: pointer; transition: height .1s; }
+.trw-track::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; } /* bigger hit area */
+.trw-seek:hover .trw-track { height: 6px; }
+.trw-progress { position: absolute; left: 0; top: 0; bottom: 0; background: #9147ff; border-radius: 2px; }
+.trw-unavail {
+  position: absolute; top: 0; bottom: 0;
+  background: repeating-linear-gradient(45deg, rgba(255,255,255,.15) 0 4px, transparent 4px 8px);
+}
+.trw-knob {
+  position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  background: #fff; border-radius: 50%; box-shadow: 0 0 4px rgba(0,0,0,.6);
+  transform: scale(0); transition: transform .1s;
+}
+.trw-seek:hover .trw-knob { transform: scale(1); }
+.trw-tip {
+  display: none; flex-direction: column; align-items: center; gap: 4px;
+  position: absolute; bottom: 18px; transform: translateX(-50%); pointer-events: none;
+}
+.trw-tip span { background: rgba(0,0,0,.85); padding: 3px 8px; border-radius: 4px; }
+.trw-thumb { display: none; border: 2px solid #fff; border-radius: 4px; background-repeat: no-repeat; }
+
+/* rewind overlay: our own player on top of Twitch's */
+.trw-overlay { position: absolute; inset: 0; z-index: 70; background: #000; }
+.trw-video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+.trw-badge-top {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 4px 10px; border-radius: 4px; white-space: nowrap;
+  background: rgba(145,71,255,.9); color: #fff; font: 700 13px/1.4 Inter, Roobert, Arial, sans-serif;
+  opacity: 0; transition: opacity .2s;
+}
+.trw-controls {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 8px;
+  background: linear-gradient(transparent, rgba(0,0,0,.8)); opacity: 0; transition: opacity .2s;
+}
+.trw-overlay.trw-active .trw-controls, .trw-overlay.trw-active .trw-badge-top,
+.trw-controls:hover { opacity: 1; }
+.trw-overlay.trw-active { cursor: default; }
+.trw-overlay:not(.trw-active) { cursor: none; }
+.trw-barslot { margin-bottom: 8px; }
+.trw-row { display: flex; align-items: center; gap: 6px; color: #fff; font: 600 13px/1 Inter, Roobert, Arial, sans-serif; }
+.trw-spacer { flex: 1; }
+.trw-btn {
+  background: none; border: 0; color: #fff; cursor: pointer; padding: 6px 8px; border-radius: 4px;
+  font: 600 14px/1 Inter, Roobert, Arial, sans-serif; white-space: nowrap;
+}
+.trw-btn:hover { background: rgba(255,255,255,.15); }
+.trw-play { min-width: 34px; }
+.trw-vol { width: 80px; accent-color: #9147ff; cursor: pointer; }
+.trw-time { margin-left: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trw-select {
+  background: rgba(0,0,0,.6); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 4px;
+  padding: 4px 6px; font: 600 12px Inter, Roobert, Arial, sans-serif; cursor: pointer; max-width: 130px;
+}
+.trw-select option { background: #18181b; }
+.trw-golive {
+  background: #eb0400; color: #fff; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer;
+  font: 700 13px/1 Inter, Roobert, Arial, sans-serif; white-space: nowrap;
+}
+.trw-golive:hover { background: #ff2a26; }
+.trw-spinner {
+  display: none; position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px;
+  border: 4px solid rgba(255,255,255,.25); border-top-color: #9147ff; border-radius: 50%;
+  animation: trw-spin .8s linear infinite; pointer-events: none;
+}
+.trw-overlay.trw-loading .trw-spinner { display: block; }
+@keyframes trw-spin { to { transform: rotate(360deg); } }
+
+/* VOD chat replay, drawn over Twitch's chat column */
+.trw-chat {
+  position: absolute; inset: 0; z-index: 1000; display: flex; flex-direction: column;
+  background: var(--color-background-base, #18181b); color: var(--color-text-base, #efeff1);
+  font: 13px/1.5 Inter, Roobert, "Helvetica Neue", Arial, sans-serif;
+}
+.trw-chat-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border-bottom: 1px solid rgba(127,127,127,.3); font-weight: 600;
+}
+.trw-chat-head b { color: #a970ff; font-variant-numeric: tabular-nums; margin-left: 4px; }
+.trw-chat-live {
+  background: #9147ff; color: #fff; border: 0; border-radius: 4px; padding: 5px 10px;
+  font: 600 12px Inter, Roobert, Arial, sans-serif; cursor: pointer;
+}
+.trw-chat-live:hover { background: #772ce8; }
+.trw-chat-list { flex: 1; overflow-y: auto; padding: 6px 10px; }
+.trw-msg { padding: 3px 0; word-wrap: break-word; overflow-wrap: anywhere; }
+.trw-msg-time { color: #adadb8; font-size: 11px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.trw-msg-name { font-weight: 700; }
+.trw-badge { width: 18px; height: 18px; vertical-align: middle; margin-right: 3px; }
+.trw-emote { height: 28px; vertical-align: middle; margin: -4px 1px; }
+.trw-chat-foot {
+  padding: 8px 12px; font-size: 12px; color: #adadb8; border-top: 1px solid rgba(127,127,127,.3);
+}
