@@ -217,11 +217,13 @@ const scenes = {
       <span><kbd>←</kbd> <kbd>→</kbd></span><span>${L.k1}</span><span><kbd>Space</kbd> <kbd>K</kbd></span><span>${L.k2}</span>
       <span><kbd>M</kbd></span><span>${L.k3}</span><span><kbd>L</kbd></span><span>${L.k4}</span></div></div>
     <div class="card"><h3>${L.privT}</h3><ul class="chk">${L.p.map(x => `<li>${x}</li>`).join('')}</ul></div></div></div>`,
-  small: () => `<div class="promo"><div class="logo" style="left:32px;top:40px;width:96px;height:96px">${LOGO}</div>
-    <div style="position:absolute;left:146px;top:52px;font-size:34px;font-weight:800;letter-spacing:-.5px;line-height:1.05">Rewind<br><span style="color:#bf94ff;font-size:24px;font-weight:700">for Twitch</span></div>
-    <div style="position:absolute;left:32px;right:32px;top:166px;font-size:17px;color:#c9c1dc">${L.tag}</div>
-    <div style="position:absolute;left:32px;right:32px;top:222px">
-      <div style="position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.25)"><div style="position:absolute;left:0;top:0;bottom:0;width:58%;border-radius:3px;background:#9147ff"></div><div class="knob" style="left:58%"></div></div></div></div>`,
+  small: () => `<div class="promo" style="width:440px;height:280px;padding:0 30px;display:flex;flex-direction:column;justify-content:center;gap:24px">
+    <div style="display:flex;align-items:center;gap:18px"><div class="logo" style="position:static;flex:0 0 92px;width:92px;height:92px">${LOGO}</div>
+      <div style="line-height:1.05"><div style="font-size:38px;font-weight:800;letter-spacing:-.5px">Rewind</div><div style="font-size:24px;font-weight:700;color:#bf94ff;margin-top:2px">for Twitch</div></div></div>
+    <div style="font-size:17px;color:#c9c1dc">${L.tag}</div>
+    <div style="display:flex;align-items:center;gap:14px">
+      <div style="flex:1;position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.25)"><div style="position:absolute;left:0;top:0;bottom:0;width:58%;border-radius:3px;background:#9147ff"></div><div class="knob" style="left:58%"></div></div>
+      <div class="golive" style="font-size:12px;padding:7px 10px">${L.goLive}</div></div></div>`,
   marquee: () => `<div class="promo"><div class="logo" style="left:110px;top:150px;width:200px;height:200px">${LOGO}</div>
     <div style="position:absolute;left:360px;top:150px;font-size:84px;font-weight:800;letter-spacing:-2px;line-height:1">Rewind <span style="color:#bf94ff">for Twitch</span></div>
     <div style="position:absolute;left:364px;top:258px;font-size:30px;color:#c9c1dc">${L.tag}</div>
