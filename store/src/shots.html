@@ -1,0 +1,240 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rewind for Twitch store images</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; background: #0e0e10; }
+  body { font-family: "Segoe UI", Inter, Helvetica, Arial, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  .stage { position: absolute; inset: 0; background: radial-gradient(1200px 600px at 15% -10%, #3a1d6e 0, transparent 60%), linear-gradient(135deg, #1f1235, #0e0e10 70%); }
+  .caption { position: absolute; left: 80px; right: 80px; top: 48px; }
+  .caption h1 { font-size: 46px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
+  .caption h1 em { font-style: normal; color: #bf94ff; }
+  .caption p { margin-top: 12px; font-size: 21px; color: #c9c1dc; max-width: 1000px; line-height: 1.4; }
+
+  /* browser window */
+  .win { position: absolute; left: 80px; top: 220px; width: 1120px; height: 640px; border-radius: 12px 12px 0 0; overflow: hidden;
+         background: #0e0e10; box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
+  .chrome { height: 36px; background: #232328; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+  .chrome i { width: 12px; height: 12px; border-radius: 50%; background: #4a4a52; }
+  .url { margin-left: 18px; flex: 0 0 420px; height: 22px; border-radius: 11px; background: #17171b; color: #a8a8b3; font-size: 12px; display: flex; align-items: center; padding-left: 14px; }
+  .page { position: absolute; top: 36px; left: 0; right: 0; bottom: 0; display: flex; }
+  .main { flex: 1; position: relative; background: #0e0e10; }
+  .side { width: 320px; background: #18181b; border-left: 1px solid #2a2a2e; position: relative; }
+
+  /* player */
+  .player { position: relative; width: 800px; height: 450px; overflow: hidden; background: #000; }
+  .scene { position: absolute; inset: 0;
+    background:
+      radial-gradient(80px 80px at 640px 120px, #ffe7a8 0, #ffb86b 40%, transparent 72%),
+      linear-gradient(#2b1a4f 0, #6b2f74 38%, #e0716b 62%, #f6b26b 72%, #1b1530 72.2%); }
+  .mnt { position: absolute; left: 0; right: 0; bottom: 0; }
+  .mnt.a { height: 210px; background: #2a1f44; clip-path: polygon(0 60%, 12% 30%, 24% 55%, 38% 15%, 52% 50%, 63% 28%, 78% 58%, 90% 35%, 100% 52%, 100% 100%, 0 100%); }
+  .mnt.b { height: 150px; background: #1a1430; clip-path: polygon(0 45%, 18% 70%, 30% 35%, 46% 72%, 60% 40%, 74% 76%, 86% 48%, 100% 70%, 100% 100%, 0 100%); }
+  .mnt.c { height: 70px; background: #110d1f; }
+  .hero { position: absolute; left: 330px; bottom: 58px; width: 34px; height: 54px; background: #0b0816; border-radius: 14px 14px 4px 4px; }
+  .hero::before { content: ""; position: absolute; left: 7px; top: -18px; width: 20px; height: 20px; border-radius: 50%; background: #0b0816; }
+  .hud { position: absolute; left: 16px; top: 14px; display: flex; gap: 8px; }
+  .hud span { background: rgba(0,0,0,.45); padding: 4px 9px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #e8e1ff; }
+  .shade { position: absolute; left: 0; right: 0; bottom: 0; height: 140px; background: linear-gradient(transparent, rgba(0,0,0,.85)); }
+
+  /* host player controls (generic) */
+  .hostbar { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 14px; font-size: 13px; font-weight: 600; }
+  .ic { width: 20px; height: 20px; display: inline-block; }
+  .livedot { display: inline-flex; align-items: center; gap: 6px; }
+  .livedot::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #eb0400; }
+
+  /* seek bar (matches content.css) */
+  .seek { position: absolute; left: 12px; right: 12px; bottom: 54px; font-size: 13px; font-weight: 600; }
+  .labels { display: flex; justify-content: space-between; margin-bottom: 5px; text-shadow: 0 1px 3px #000; }
+  .track { position: relative; height: 6px; background: rgba(255,255,255,.35); border-radius: 3px; }
+  .prog { position: absolute; left: 0; top: 0; bottom: 0; background: #9147ff; border-radius: 3px; }
+  .unav { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,.3) 0 4px, transparent 4px 8px); }
+  .gap { position: absolute; top: 0; bottom: 0; z-index: 1; background: repeating-linear-gradient(45deg, rgba(0,0,0,.6) 0 4px, rgba(255,255,255,.3) 4px 8px); }
+  .knob { position: absolute; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; background: #fff; border-radius: 50%; box-shadow: 0 0 5px rgba(0,0,0,.6); z-index: 2; }
+  .tip { position: absolute; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .tip span { background: rgba(0,0,0,.85); padding: 4px 9px; border-radius: 4px; white-space: nowrap; }
+  .thumb { width: 160px; height: 90px; border: 2px solid #fff; border-radius: 4px; overflow: hidden; position: relative; }
+  .thumb .scene { transform: scale(.2); transform-origin: 0 0; width: 800px; height: 450px; }
+  .cursor { position: absolute; width: 22px; height: 22px; z-index: 5; }
+
+  /* rewind overlay controls */
+  .controls { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 9px; background: linear-gradient(transparent, rgba(0,0,0,.85)); }
+  .controls .seek { position: static; margin-bottom: 9px; }
+  .row { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+  .btn { padding: 6px 8px; border-radius: 4px; font-size: 14px; }
+  .btn.hl { background: rgba(255,255,255,.15); }
+  .vol { width: 70px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #9147ff 70%, rgba(255,255,255,.35) 70%); margin: 0 4px; }
+  .sel { background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.3); border-radius: 4px; padding: 4px 7px; font-size: 12px; white-space: nowrap; }
+  .golive { background: #eb0400; border-radius: 4px; padding: 7px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .golive.glow { box-shadow: 0 0 0 3px rgba(235,4,0,.35), 0 0 24px rgba(235,4,0,.6); }
+  .spacer { flex: 1; }
+  .badgetop { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 5px 11px; border-radius: 4px; background: rgba(145,71,255,.92); font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+  /* below player */
+  .info { padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+  .avatar { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, #f6b26b, #9147ff); border: 3px solid #eb0400; }
+  .info b { display: block; font-size: 17px; }
+  .info small { color: #adadb8; font-size: 13px; }
+
+  /* chat */
+  .chat { position: absolute; inset: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.5; color: #efeff1; }
+  .chead { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid rgba(127,127,127,.3); font-weight: 600; }
+  .chead b { color: #a970ff; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .clive { background: #9147ff; border-radius: 4px; padding: 5px 10px; font-size: 12px; }
+  .clist { flex: 1; overflow: hidden; padding: 6px 10px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .msg { padding: 3px 0; }
+  .mt { color: #adadb8; font-size: 11px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .mn { font-weight: 700; }
+  .bd { display: inline-block; width: 16px; height: 16px; border-radius: 3px; vertical-align: -3px; margin-right: 3px; }
+  .em { display: inline-block; width: 22px; height: 22px; border-radius: 6px; vertical-align: -6px; margin: 0 1px; }
+  .cfoot { padding: 8px 12px; font-size: 12px; color: #adadb8; border-top: 1px solid rgba(127,127,127,.3); }
+  .hlbox { outline: 3px solid #bf94ff; outline-offset: -3px; border-radius: 2px; }
+
+  /* feature card scene */
+  .cards { position: absolute; left: 80px; right: 80px; top: 300px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .card { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 36px 36px 40px; }
+  .s5 .caption { top: 140px; } .s5 .caption h1 { font-size: 56px; }
+  .card h3 { font-size: 26px !important; margin-bottom: 22px !important; } .keys, .chk { font-size: 20px !important; } .keys { gap: 18px 18px !important; } .chk { gap: 16px !important; }
+  .card h3 { font-size: 22px; margin-bottom: 14px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; font-size: 17px; color: #ddd6ee; }
+  kbd { font: 700 15px "Segoe UI", Arial, sans-serif; background: #2b2b33; border: 1px solid #4a4a55; border-bottom-width: 3px; border-radius: 6px; padding: 3px 10px; color: #fff; min-width: 34px; text-align: center; display: inline-block; }
+  .chk { list-style: none; font-size: 17px; color: #ddd6ee; display: grid; gap: 12px; }
+  .chk li { display: flex; gap: 12px; align-items: baseline; }
+  .chk li::before { content: "✓"; color: #bf94ff; font-weight: 800; }
+
+  /* promo tiles */
+  .promo { position: absolute; inset: 0; background: radial-gradient(500px 300px at 0 0, #3a1d6e 0, transparent 70%), linear-gradient(135deg, #1f1235, #0e0e10); }
+  .logo { position: absolute; background: #9147ff; border-radius: 23%; }
+  .logo svg { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const P = new URLSearchParams(location.search);
+const scene = P.get('s') || '1';
+const it = P.get('lang') === 'it';
+const L = it ? {
+  s1h: 'Riavvolgi <em>qualsiasi</em> live', s1p: 'Una barra di avanzamento sulle dirette di Twitch: clicca su un punto qualsiasi e rivedi quel momento.',
+  s2h: 'Torna in diretta con <em>un clic</em>', s2p: 'Il player di Twitch resta in live sotto, in muto: si torna in diretta all’istante, senza nuove pubblicità.',
+  s3h: 'La chat di <em>quel momento</em>', s3p: 'Mentre riavvolgi, la chat del VOD scorre in sincrono con il video. Oppure tieni la chat live.',
+  s4h: 'Anche sui canali <em>senza VOD</em>', s4p: 'Se lo streamer non salva i VOD, l’estensione registra la live nel tuo browser mentre guardi.',
+  s5h: 'Leggera, privata, <em>open source</em>', s5p: 'Nessun permesso, nessun server, nessun tracciamento. Solo una barra di rewind dove serve.',
+  behind: 'dalla diretta', goLive: '● TORNA LIVE', vodChat: 'Chat del VOD', liveChat: 'Chat live ↗', recChat: 'Chat registrata',
+  foot: 'Stai rivedendo la chat di quel momento. Per scrivere torna alla chat live.',
+  buf: 'Lo streamer non salva i VOD · rewind locale', src: 'Sorgente', speed: 'Velocità',
+  keysT: 'Scorciatoie da tastiera', k1: 'Indietro / avanti 10 secondi', k2: 'Play / pausa', k3: 'Muto', k4: 'Torna in diretta',
+  privT: 'Cosa fa (e cosa no)', p: ['Nessun permesso del browser richiesto', 'Parla solo con i server di Twitch', 'Nessuna analitica, nessun tracciamento', 'Le registrazioni restano sul tuo computer', 'Velocità fino a 2x per recuperare', 'Qualità fino a Sorgente, schermo intero'],
+  tag: 'Riavvolgi le live. Torna in diretta.', live: 'LIVE', streamChat: 'Chat dello stream', send: 'Invia un messaggio', viewers: 'spettatori',
+} : {
+  s1h: 'Rewind <em>any</em> live stream', s1p: 'A seek bar on Twitch live streams: click anywhere on it to watch that moment again.',
+  s2h: 'Back to live in <em>one click</em>', s2p: 'Twitch’s player keeps running underneath, muted: going back is instant, with no new ads.',
+  s3h: 'The chat from <em>that moment</em>', s3p: 'While you rewind, the VOD chat scrolls in sync with the video. Or keep the live chat if you prefer.',
+  s4h: 'Even on channels <em>without VODs</em>', s4p: 'If the streamer doesn’t save VODs, the extension records the stream in your browser while you watch.',
+  s5h: 'Light, private, <em>open source</em>', s5p: 'No permissions, no servers, no tracking. Just a rewind bar where you need it.',
+  behind: 'behind live', goLive: '● BACK TO LIVE', vodChat: 'VOD chat', liveChat: 'Live chat ↗', recChat: 'Recorded chat',
+  foot: 'You are watching the chat from that moment. Switch to the live chat to type.',
+  buf: 'This channel does not save VODs · local rewind', src: 'Source', speed: 'Speed',
+  keysT: 'Keyboard shortcuts', k1: 'Back / forward 10 seconds', k2: 'Play / pause', k3: 'Mute', k4: 'Back to live',
+  privT: 'What it does (and doesn’t)', p: ['No browser permissions requested', 'Talks only to Twitch’s own servers', 'No analytics, no tracking', 'Recordings stay on your computer', 'Up to 2x speed to catch up', 'Quality up to Source, fullscreen'],
+  tag: 'Rewind live streams. Jump back to live.', live: 'LIVE', streamChat: 'Stream chat', send: 'Send a message', viewers: 'viewers',
+};
+
+const LOGO = `<svg viewBox="0 0 140 140"><path d="M70 30 A40 40 0 1 1 33 55" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><path d="M22 40 L36 64 L50 42 Z" fill="#fff"/><path d="M86 52 L86 88 L56 70 Z" fill="#fff"/></svg>`;
+const CURSOR = `<svg class="cursor" viewBox="0 0 24 24" style="__"><path d="M3 2 L3 19 L8 14.5 L11.5 22 L14.5 20.6 L11 13.3 L17.5 13.3 Z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+const ICON = {
+  play: '<svg class="ic" viewBox="0 0 20 20"><path d="M6 4 L16 10 L6 16 Z" fill="#fff"/></svg>',
+  pause: '<svg class="ic" viewBox="0 0 20 20"><rect x="5" y="4" width="3.5" height="12" fill="#fff"/><rect x="11.5" y="4" width="3.5" height="12" fill="#fff"/></svg>',
+  vol: '<svg class="ic" viewBox="0 0 20 20"><path d="M3 8 H6 L11 4 V16 L6 12 H3 Z" fill="#fff"/><path d="M13.5 7 Q16 10 13.5 13" stroke="#fff" stroke-width="1.6" fill="none"/></svg>',
+  gear: '<svg class="ic" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3" fill="none" stroke="#fff" stroke-width="2"/><circle cx="10" cy="10" r="7" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 2.5"/></svg>',
+  full: '<svg class="ic" viewBox="0 0 20 20"><path d="M3 7 V3 H7 M13 3 H17 V7 M17 13 V17 H13 M7 17 H3 V13" stroke="#fff" stroke-width="2" fill="none"/></svg>',
+};
+
+const sceneArt = () => `<div class="scene"><div class="mnt a"></div><div class="mnt b"></div><div class="mnt c"></div><div class="hero"></div></div>`;
+
+function seek({ left, right, prog, unav = 0, knob, tip, thumb, gaps = [] }) {
+  return `<div class="seek"><div class="labels"><span>${left}</span><span>${right}</span></div>
+    <div class="track"><div class="prog" style="width:${prog}%"></div>
+      ${unav ? `<div class="unav" style="left:${100 - unav}%;right:0"></div>` : ''}
+      ${gaps.map(([a, b]) => `<div class="gap" style="left:${a}%;width:${b - a}%"></div>`).join('')}
+      ${knob != null ? `<div class="knob" style="left:${knob}%"></div>` : ''}
+      ${tip ? `<div class="tip" style="left:${tip.at}%">${thumb ? `<div class="thumb">${sceneArt()}</div>` : ''}<span>${tip.text}</span></div>` : ''}
+    </div></div>`;
+}
+
+const hostbar = () => `<div class="hostbar">${ICON.pause}${ICON.vol}<span class="livedot">${L.live}</span><span class="spacer"></span>${ICON.gear}${ICON.full}</div>`;
+
+function rewindControls({ prog, time, sel1, extra = '', gaps, glow, left = '00:00:00', right = '03:36:28' }) {
+  return `<div class="controls">${seek({ left, right, prog, knob: prog, unav: 1.5, gaps })}
+    <div class="row"><span class="btn">⟲</span>${ICON.pause}<span class="btn">⟳</span>${ICON.vol}<span class="vol"></span>
+      <span style="margin-left:6px;white-space:nowrap">${time}</span><span class="spacer"></span>
+      <span class="sel">${sel1}</span><span class="sel">${L.speed} 1.5x</span><span class="sel">1080p60 (${L.src})</span>
+      <span class="golive ${glow ? 'glow' : ''}">${L.goLive}</span><span class="btn">${ICON.full}</span></div></div>${extra}`;
+}
+
+const NAMES = [['pixelmancer', '#ff7f50', '#9147ff'], ['nova_rae', '#1e90ff', '#00ad96'], ['gg_marco', '#2ecc71'], ['luna_byte', '#ff69b4', '#9147ff'], ['tomtom88', '#daa520'], ['kirbyfan', '#00bfff', '#eb0400'], ['sere.nity', '#b07cff'], ['h4wk', '#ff4500', '#00ad96'], ['dani_plays', '#32cd32']];
+const TEXTS_EN = ['that jump was insane', 'CLIP IT', '{e} {e} {e}', 'wait go back, what happened?', 'no way he made it', 'first time here, love the stream', 'that boss is so hard {e}', 'LETS GOOO {e}', 'chat is this real', 'the timing on that', 'W streamer', 'hydrate check {e}'];
+const TEXTS_IT = ['quel salto è stato assurdo', 'CLIPPALO', '{e} {e} {e}', 'aspetta, cos’è successo?', 'non ci credo che ce l’ha fatta', 'prima volta qui, bella live', 'quel boss è difficilissimo {e}', 'DAIIII {e}', 'chat ma è vero', 'tempismo perfetto', 'grande streamer', 'momento acqua {e}'];
+const EMO = ['#f6b26b', '#bf94ff', '#6be0c3', '#ff7a7a'];
+function chatMsgs(base, n, showTime = true) {
+  const T = it ? TEXTS_IT : TEXTS_EN; let out = '';
+  for (let i = 0; i < n; i++) {
+    const [nm, col, bd] = NAMES[(i * 4 + 1) % NAMES.length];
+    const s = base + i * 7; const t = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    const txt = T[(i * 5 + 2) % T.length].replace(/\{e\}/g, () => `<span class="em" style="background:${EMO[(i + nm.length) % 4]}"></span>`);
+    out += `<div class="msg">${showTime ? `<span class="mt">${t}</span>` : ''}${bd ? `<span class="bd" style="background:${bd}"></span>` : ''}<span class="mn" style="color:${col}">${nm}</span>: ${txt}</div>`;
+  }
+  return out;
+}
+const liveChat = () => `<div class="chat"><div class="chead"><span>${L.streamChat}</span></div><div class="clist">${chatMsgs(12900, 17, false)}</div><div class="cfoot" style="color:#777">${L.send}</div></div>`;
+const vodChat = (title, hl, at = '02:54:18', base = 10380) => `<div class="chat ${hl ? 'hlbox' : ''}"><div class="chead"><span>${title}<b>${at}</b></span><span class="clive">${L.liveChat}</span></div><div class="clist">${chatMsgs(base, 17)}</div><div class="cfoot">${L.foot}</div></div>`;
+
+function frame(h, p, player, side, below = true) {
+  return `<div class="stage"><div class="caption"><h1>${h}</h1><p>${p}</p></div>
+    <div class="win"><div class="chrome"><i></i><i></i><i></i><div class="url">twitch.tv/pixelquest</div></div>
+    <div class="page"><div class="main"><div class="player">${sceneArt()}<div class="hud"><span>♥ 3</span><span>Lv 12</span></div>${player}</div>
+      ${below ? `<div class="info"><div class="avatar"></div><div><b>PixelQuest</b><small>Speedrun night · 4,812 ${L.viewers}</small></div></div>` : ''}</div>
+      <div class="side">${side}</div></div></div></div>`;
+}
+
+const scenes = {
+  1: () => frame(L.s1h, L.s1p,
+    `<div class="shade"></div>${seek({ left: '00:00:00', right: '03:36:28', prog: 98.5, unav: 1.5, knob: 62, tip: { at: 62, text: '02:14:06' }, thumb: true })}${hostbar()}${CURSOR.replace('__', 'left:500px;top:366px')}`,
+    liveChat()),
+  2: () => frame(L.s2h, L.s2p,
+    `<div class="badgetop">42:10 ${L.behind}</div>${rewindControls({ prog: 80.5, time: '02:54:18 / 03:36:28', sel1: L.vodChat, glow: true })}${CURSOR.replace('__', 'left:666px;top:430px')}`,
+    vodChat(L.vodChat)),
+  3: () => frame(L.s3h, L.s3p,
+    `<div class="badgetop">42:10 ${L.behind}</div>${rewindControls({ prog: 80.5, time: '02:54:18 / 03:36:28', sel1: L.vodChat })}`,
+    vodChat(L.vodChat, true)),
+  4: () => frame(L.s4h, L.s4p,
+    `<div class="badgetop">${L.buf}</div>${rewindControls({ prog: 55, time: '00:38:52 / 01:11:40', sel1: L.recChat, gaps: [[22, 27], [71, 73]], left: '00:00:00', right: '01:11:40' })}`,
+    vodChat(L.recChat, false, '00:38:52', 2220)),
+  5: () => `<div class="stage s5"><div class="caption"><h1>${L.s5h}</h1><p>${L.s5p}</p></div>
+    <div class="cards"><div class="card"><h3>${L.keysT}</h3><div class="keys">
+      <span><kbd>←</kbd> <kbd>→</kbd></span><span>${L.k1}</span><span><kbd>Space</kbd> <kbd>K</kbd></span><span>${L.k2}</span>
+      <span><kbd>M</kbd></span><span>${L.k3}</span><span><kbd>L</kbd></span><span>${L.k4}</span></div></div>
+    <div class="card"><h3>${L.privT}</h3><ul class="chk">${L.p.map(x => `<li>${x}</li>`).join('')}</ul></div></div></div>`,
+  small: () => `<div class="promo"><div class="logo" style="left:32px;top:40px;width:96px;height:96px">${LOGO}</div>
+    <div style="position:absolute;left:146px;top:52px;font-size:34px;font-weight:800;letter-spacing:-.5px;line-height:1.05">Rewind<br><span style="color:#bf94ff;font-size:24px;font-weight:700">for Twitch</span></div>
+    <div style="position:absolute;left:32px;right:32px;top:166px;font-size:17px;color:#c9c1dc">${L.tag}</div>
+    <div style="position:absolute;left:32px;right:32px;top:222px">
+      <div style="position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.25)"><div style="position:absolute;left:0;top:0;bottom:0;width:58%;border-radius:3px;background:#9147ff"></div><div class="knob" style="left:58%"></div></div></div></div>`,
+  marquee: () => `<div class="promo"><div class="logo" style="left:110px;top:150px;width:200px;height:200px">${LOGO}</div>
+    <div style="position:absolute;left:360px;top:150px;font-size:84px;font-weight:800;letter-spacing:-2px;line-height:1">Rewind <span style="color:#bf94ff">for Twitch</span></div>
+    <div style="position:absolute;left:364px;top:258px;font-size:30px;color:#c9c1dc">${L.tag}</div>
+    <div style="position:absolute;left:364px;top:356px;width:660px">
+      <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:600;color:#c9c1dc;margin-bottom:10px"><span>02:14:06</span><span>03:36:28</span></div>
+      <div style="position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.25)"><div style="position:absolute;left:0;top:0;bottom:0;width:62%;border-radius:4px;background:#9147ff"></div><div class="knob" style="left:62%;width:20px;height:20px;margin:-10px 0 0 -10px"></div></div></div>
+    <div class="golive" style="position:absolute;left:1070px;top:370px;font-size:20px;padding:12px 20px">${L.goLive}</div></div>`,
+  icon: () => `<div class="logo" style="left:16px;top:16px;width:96px;height:96px;box-shadow:0 2px 6px rgba(0,0,0,.25)">${LOGO}</div>`,
+};
+document.getElementById('root').innerHTML = scenes[scene]();
+const size = { small: [440, 280], marquee: [1400, 560], icon: [128, 128] }[scene];
+if (size) { document.documentElement.style.cssText = document.body.style.cssText = `width:${size[0]}px;height:${size[1]}px`; }
+if (scene === 'icon') document.documentElement.style.background = document.body.style.background = 'transparent';
+</script>
+</body>
+</html>

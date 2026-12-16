@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Rewind for Twitch"
+  },
+  "extDescription": {
+    "message": "Rewind any Twitch live stream, then jump back to live. Synced chat, and a local rewind on channels that don't save VODs."
+  }
+}
