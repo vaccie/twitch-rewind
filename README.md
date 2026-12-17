@@ -16,9 +16,11 @@ then press **Back to live** to return to the stream. While you are behind, you c
 show the chat from the moment you are watching.
 
 Twitch has its own Stream Rewind, but it only works if you are subscribed to the channel. Twitch Rewind
-works on any live stream whose channel saves VODs. On channels that **don't** save VODs, it falls back
-to a **local rewind**: it records the stream in your browser while you watch, so you can still go back
-over the part you have seen. The recording is kept on disk, so it survives a reload, a closed tab or a
+works on any live stream whose channel saves VODs, back to the start of the stream; if the VODs are for
+subscribers only, it does too when you are subscribed and signed in. On channels that **don't** save VODs,
+or keep them for subscribers when you aren't one, it falls back to a **local rewind**: it records the
+stream in your browser while you watch, so you can still go back over the part you have seen since you
+opened the channel. The recording is kept on disk, so it survives a reload, a closed tab or a
 visit to another channel, and each channel keeps its own.
 
 ## How it works
