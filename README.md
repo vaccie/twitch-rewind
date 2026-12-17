@@ -2,6 +2,7 @@
 
 <img src="assets/banner.svg" alt="Twitch Rewind: seek back in any Twitch live stream, then jump back to live." width="100%">
 
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/kkdpmmlillpfgbfogifadnhhkblhiacp?label=Chrome%20Web%20Store&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/rewind-for-twitch/kkdpmmlillpfgbfogifadnhhkblhiacp)
 [![Release](https://img.shields.io/github/v/release/vaccie/twitch-rewind)](https://github.com/vaccie/twitch-rewind/releases/latest)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-9147FF?logo=googlechrome&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
@@ -83,7 +84,13 @@ does not recover anything Twitch has not kept, and it does not get around sub-on
 
 ## Installation
 
-The extension is not in the Chrome Web Store.
+Install **Rewind for Twitch** from the
+[Chrome Web Store](https://chromewebstore.google.com/detail/rewind-for-twitch/kkdpmmlillpfgbfogifadnhhkblhiacp).
+It works in Chrome, Edge, Brave, Opera and other Chromium browsers, and it updates itself.
+
+### Manual install
+
+To try a version that is not in the store yet, or a change of your own:
 
 1. Download [`twitch-rewind-<version>.zip` from the latest release](https://github.com/vaccie/twitch-rewind/releases/latest)
    and unzip it, or clone this repository.
@@ -91,8 +98,8 @@ The extension is not in the Chrome Web Store.
 3. Click **Load unpacked** and pick the unzipped folder (the `extension` folder if you cloned the repo).
 4. Reload Twitch.
 
-It works in Chrome, Edge, Brave, Opera and other Chromium browsers. It does not update itself: repeat
-with each release.
+A manually installed copy does not update itself: repeat with each release. Remove the store version
+first, or both will run on Twitch.
 
 ## Usage
 
@@ -161,7 +168,8 @@ To try a change, edit the files, click the reload button of the extension in `ch
 then reload Twitch.
 
 To make a release, bump `version` in `manifest.json`, zip the contents of `extension/` as
-`twitch-rewind-<version>.zip` and attach it to a GitHub release tagged `v<version>`.
+`twitch-rewind-<version>.zip` and attach it to a GitHub release tagged `v<version>`. Upload the same
+zip to the Chrome Web Store developer dashboard.
 
 ## Network requests and side effects
 
