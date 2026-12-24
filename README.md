@@ -15,7 +15,8 @@ Twitch Rewind adds a seek bar to Twitch live streams. Click anywhere on it to wa
 then press **Back to live** to return to the stream. While you are behind, you can keep the live chat or
 show the chat from the moment you are watching.
 
-Twitch has its own Stream Rewind, but it only works if you are subscribed to the channel. Twitch Rewind
+Twitch has its own Stream Rewind, but it only works if you are subscribed to the channel; when Twitch shows
+its own bar, this extension hides its one so you don't get two. Twitch Rewind
 works on any live stream whose channel saves VODs, back to the start of the stream; if the VODs are for
 subscribers only, it does too when you are subscribed and signed in. On channels that **don't** save VODs,
 or keep them for subscribers when you aren't one, it falls back to a **local rewind**: it records the

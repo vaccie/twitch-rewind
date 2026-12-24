@@ -1082,6 +1082,9 @@
       if (!this.info.live) { this.detachUi(); return; }
       const p = this.findPlayer();
       if (!p) return;
+      // Subscribers get Twitch's own Stream Rewind bar on live streams: leave the player to it.
+      // It stays in the DOM while the controls are hidden. A rewind already open is not interrupted.
+      if (this.mode === 'live' && p.container.querySelector('[data-a-target="player-seekbar"]')) { this.detachUi(); return; }
       if (!this.ui || this.ui.container !== p.container || !this.ui.bar.el.isConnected) this.attachUi(p);
       this.ui.video = p.video;
       this.ui.bar.update();
