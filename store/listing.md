@@ -36,6 +36,7 @@ PRIVACY
 • Local recordings stay on your computer and are deleted automatically.
 
 GOOD TO KNOW
+• If Twitch has not listed the VOD of the stream yet, the extension looks for its recording on Twitch's servers, only on channels whose VODs you can watch. The chat then goes back to when you opened the page.
 • On channels without VODs the rewind only goes back to when you opened the page.
 • Subscriber-only VODs can be rewound only if you are subscribed and signed in. The extension does not get around any restriction.
 • Local rewind downloads the stream a second time and uses disk space (about 11 MB per minute at 480p).
@@ -67,6 +68,7 @@ PRIVACY
 • Le registrazioni locali restano sul tuo computer e vengono eliminate in automatico.
 
 DA SAPERE
+• Se Twitch non ha ancora messo in elenco il VOD della live, l'estensione ne cerca la registrazione sui server di Twitch, solo sui canali di cui puoi vedere i VOD. In quel caso la chat parte da quando hai aperto la pagina.
 • Sui canali senza VOD il rewind arriva solo fino a quando hai aperto la pagina.
 • I VOD riservati agli abbonati si possono riavvolgere solo se sei abbonato e hai fatto l'accesso. L'estensione non aggira nessuna restrizione.
 • Il rewind locale scarica la live una seconda volta e occupa spazio su disco (circa 11 MB al minuto a 480p).
@@ -109,7 +111,7 @@ The extension only runs on twitch.tv channel pages, where it draws the rewind se
 **Data usage**
 
 - Check: **Authentication information**. If the user is signed in to Twitch, the extension reads the
-  Twitch `auth-token` cookie and sends it only to Twitch's own API, to request VOD playback tokens
+  Twitch `auth-token` cookie and sends it only to Twitch's own API, to request VOD and live playback tokens
   (needed to rewind subscriber-only VODs). It is not stored or sent anywhere else.
 - Everything else: unchecked.
 - Certify all three: not sold to third parties; not used for purposes unrelated to the single purpose;

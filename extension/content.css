@@ -48,6 +48,7 @@
 .trw-controls {
   position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 8px;
   background: linear-gradient(transparent, rgba(0,0,0,.8)); opacity: 0; transition: opacity .2s;
+  container-type: inline-size;
 }
 .trw-overlay.trw-active .trw-controls, .trw-overlay.trw-active .trw-badge-top,
 .trw-controls:hover { opacity: 1; }
@@ -71,9 +72,26 @@
 .trw-select option { background: #18181b; }
 .trw-golive {
   background: #eb0400; color: #fff; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer;
-  font: 700 13px/1 Inter, Roobert, Arial, sans-serif; white-space: nowrap;
+  font: 700 13px/1 Inter, Roobert, Arial, sans-serif; white-space: nowrap; flex-shrink: 0;
 }
 .trw-golive:hover { background: #ff2a26; }
+/* narrow players: make room so that "back to live" is never cut off */
+@container (max-width: 920px) {
+  .trw-row { gap: 3px; }
+  .trw-row .trw-btn { padding: 6px 5px; }
+  .trw-vol { width: 56px; }
+  .trw-quality { max-width: 84px; }
+}
+@container (max-width: 765px) {
+  .trw-vol, .trw-speed { display: none; }
+}
+@container (max-width: 635px) {
+  .trw-back, .trw-fwd, .trw-quality { display: none; }
+}
+@container (max-width: 470px) {
+  .trw-time, .trw-spacer { display: none; }
+  .trw-golive { margin-left: auto; }
+}
 .trw-spinner {
   display: none; position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px;
   border: 4px solid rgba(255,255,255,.25); border-top-color: #9147ff; border-radius: 50%;
@@ -90,7 +108,8 @@
 }
 .trw-chat-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 12px; border-bottom: 1px solid rgba(127,127,127,.3); font-weight: 600;
+  /* left: room for Twitch's collapse-chat button, which stays above the panel */
+  padding: 10px 12px 10px 48px; border-bottom: 1px solid rgba(127,127,127,.3); font-weight: 600; white-space: nowrap;
 }
 .trw-chat-head b { color: #a970ff; font-variant-numeric: tabular-nums; margin-left: 4px; }
 .trw-chat-live {

@@ -41,24 +41,26 @@
   const T = IT ? {
     vodChat: 'Chat del VOD', liveChatBtn: 'Chat live ↗', liveChatTitle: 'Mostra la chat live',
     chatFoot: 'Stai rivedendo la chat di quel momento. Per scrivere torna alla chat live.',
-    deletedUser: '(utente eliminato)', noVods: 'Rewind non disponibile: lo streamer non salva i VOD',
+    deletedUser: '(utente eliminato)', noVods: 'Rewind non disponibile: Twitch non offre il VOD di questa live',
     subOnly: 'Rewind non disponibile: VOD riservato agli abbonati', loading: 'Caricamento rewind…',
     behind: 'dalla diretta', play: 'Play/Pausa (spazio)', back: 'Indietro 10s (←)', fwd: 'Avanti 10s (→)',
     mute: 'Muto (M)', chatTitle: 'Scegli quale chat vedere mentre riavvolgi', speed: 'Velocità', quality: 'Qualità',
     goLive: '● TORNA LIVE', goLiveTitle: 'Torna alla diretta (L)', fullscreen: 'Schermo intero', source: 'Sorgente',
-    bufChat: 'Chat registrata', bufStarting: 'Avvio del rewind locale…', bufLabel: 'Lo streamer non salva i VOD · rewind locale',
-    bufTitle: 'Questo canale non salva i VOD: il rewind copre solo da quando hai aperto la pagina',
+    bufChat: 'Chat registrata', bufStarting: 'Avvio del rewind locale…', bufLabel: 'VOD di questa live non disponibile · rewind locale',
+    bufTitle: 'Il VOD di questa live non è disponibile: il rewind copre solo da quando hai aperto la pagina',
+    recChatFoot: 'Chat disponibile solo da quando hai aperto la pagina. Per scrivere, premi «Chat live».',
     bufQuality: 'Qualità della registrazione (vale dai prossimi secondi)',
   } : {
     vodChat: 'VOD chat', liveChatBtn: 'Live chat ↗', liveChatTitle: 'Show the live chat',
     chatFoot: 'You are watching the chat from that moment. Switch to the live chat to type.',
-    deletedUser: '(deleted user)', noVods: 'Rewind unavailable: this channel does not save VODs',
+    deletedUser: '(deleted user)', noVods: 'Rewind unavailable: Twitch does not offer the VOD of this stream',
     subOnly: 'Rewind unavailable: VODs are for subscribers only', loading: 'Loading rewind…',
     behind: 'behind live', play: 'Play/Pause (space)', back: 'Back 10s (←)', fwd: 'Forward 10s (→)',
     mute: 'Mute (M)', chatTitle: 'Choose which chat to show while rewinding', speed: 'Speed', quality: 'Quality',
     goLive: '● BACK TO LIVE', goLiveTitle: 'Back to live (L)', fullscreen: 'Fullscreen', source: 'Source',
-    bufChat: 'Recorded chat', bufStarting: 'Starting local rewind…', bufLabel: 'This channel does not save VODs · local rewind',
-    bufTitle: 'This channel does not save VODs: the rewind only goes back to when you opened the page',
+    bufChat: 'Recorded chat', bufStarting: 'Starting local rewind…', bufLabel: 'No VOD available for this stream · local rewind',
+    bufTitle: 'The VOD of this stream is not available: the rewind only goes back to when you opened the page',
+    recChatFoot: 'Chat available only from when you opened the page. To type, press “Live chat”.',
     bufQuality: 'Recording quality (applies from the next few seconds)',
   };
 
@@ -133,6 +135,51 @@
       } catch {}
     }
     return null;
+  }
+
+  // ---------- unlisted recording of the current stream ----------
+  // Some channels save VODs but Twitch does not list the one of the stream in progress (archiveVideo is
+  // null). The recording is on the VOD CDN anyway, in a folder named after the channel, the stream id and
+  // its start time. Returns a master playlist (blob: URL) for it, or null.
+  // The CDN does not check who is asking, so we do: if this viewer can't watch the channel's latest VOD
+  // (e.g. sub-only) or the live stream itself, or there is no past VOD to tell from, it is not used.
+  async function unlistedPlaylist(login, info) {
+    const get = (url) => fetch(url, { signal: AbortSignal.timeout(8000) });
+    try {
+      const d = await gql(`{ user(login:${q(login)}){ videos(first:5, type:ARCHIVE, sort:TIME){ edges{ node{ id seekPreviewsURL } } } } }`);
+      const past = ((d.user && d.user.videos && d.user.videos.edges) || []).map((e) => e.node);
+      if (!past.length || !(await vodPlaylist(past[0].id))) return null;
+      const hosts = new Set();
+      for (const v of past) { try { hosts.add(new URL(v.seekPreviewsURL).host); } catch {} }
+
+      const name = `${login}_${info.streamId}_${Math.floor(info.start / 1000)}`;
+      const sha = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(name)));
+      const hash = [...sha].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 20);
+      const exists = (url) => get(url).then((r) => r.ok, () => false);
+      let base = null;
+      for (const h of hosts) {
+        const b = `https://${h}/${hash}_${name}/`;
+        if (await exists(b + 'chunked/index-dvr.m3u8')) { base = b; break; }
+      }
+      if (!base) return null;
+
+      // the live master playlist has the same renditions: take their names, sizes and codecs from it
+      const live = await livePlaylist(login);
+      const r = live && await get(live);
+      if (!r || !r.ok) return null;
+      const media = {}, variants = [];
+      for (const l of (await r.text()).split(/\r?\n/)) {
+        if (l.startsWith('#EXT-X-MEDIA:')) media[hlsAttrs(l)['GROUP-ID']] = l;
+        else if (l.startsWith('#EXT-X-STREAM-INF:')) {
+          const id = hlsAttrs(l).VIDEO;
+          if (id) variants.push({ id, inf: l, url: `${base}${id}/index-dvr.m3u8` });
+        }
+      }
+      const ok = await Promise.all(variants.map((v) => exists(v.url)));
+      const lines = variants.filter((_, i) => ok[i]).flatMap((v) => [media[v.id], v.inf, v.url]).filter(Boolean);
+      if (!lines.length) return null;
+      return URL.createObjectURL(new Blob([['#EXTM3U', ...lines, ''].join('\n')], { type: 'application/vnd.apple.mpegurl' }));
+    } catch { return null; }
   }
 
   // ---------- local rewind buffer (channels without a usable VOD) ----------
@@ -868,11 +915,11 @@
       this.panel = $el('div', 'trw-chat');
       this.panel.innerHTML = `
         <div class="trw-chat-head">
-          <span>${this.s.buffer && this.s.source() === 'buffer' ? T.bufChat : T.vodChat} <b class="trw-chat-time"></b></span>
+          <span>${this.s.recordedChat() ? T.bufChat : T.vodChat} <b class="trw-chat-time"></b></span>
           <button class="trw-chat-live" title="${T.liveChatTitle}">${T.liveChatBtn}</button>
         </div>
         <div class="trw-chat-list"></div>
-        <div class="trw-chat-foot">${T.chatFoot}</div>`;
+        <div class="trw-chat-foot">${this.s.info.vod && this.s.info.vod.unlisted ? T.recChatFoot : T.chatFoot}</div>`;
       this.list = this.panel.querySelector('.trw-chat-list');
       this.timeEl = this.panel.querySelector('.trw-chat-time');
       this.panel.querySelector('.trw-chat-live').addEventListener('click', () => this.s.setChatMode('live'));
@@ -939,7 +986,7 @@
         // backfill a bit of context before t
         this.fetchedUntil = Math.max(0, t - 20) - 1;
       }
-      const rec = this.s.source() === 'buffer' ? this.s.buffer.chat : null;
+      const rec = this.s.recordedChat();
       if (rec && this.lastT == null) this.cursor = rec.indexAt(t - 20);
       this.lastT = t;
       const atBottom = this.list.scrollHeight - this.list.scrollTop - this.list.clientHeight < 40;
@@ -951,7 +998,7 @@
           this.list.appendChild(this.render(m));
           added = true;
         }
-      } else {
+      } else if (!this.s.info.vod.unlisted) {
         if (!this.loading && this.fetchedUntil < t + 20) this.fetchFrom(this.fetchedUntil + 1);
         while (this.queue.length && this.queue[0].contentOffsetSeconds <= t) {
           this.list.appendChild(this.render(this.queue.shift()));
@@ -971,6 +1018,8 @@
       this.info = null;
       this.playlist = null;     // usher URL, or false when not viewable
       this.buffer = null;       // LiveBuffer, when there is no usable VOD
+      this.unlisted = null;     // { streamId, url, tries }: recording Twitch has but does not list
+      this.chatRec = null;      // ChatRecorder, for an unlisted recording (its chat can't be fetched)
       this.infoAt = 0;
       this.mode = 'live';       // 'live' | 'rewind'
       this.chatMode = store.get('chat', 'vod'); // chat shown while rewinding: 'vod' | 'live'
@@ -992,6 +1041,10 @@
       let info;
       try { info = await fetchStreamInfo(this.login); } catch { return; }
       if (this.dead) return;
+      if (info.live && !info.vod) {
+        await this.findUnlisted(info);
+        if (this.dead) { this.dropUnlisted(); return; }
+      }
       const prevVod = this.info && this.info.vod && this.info.vod.id;
       this.info = info;
       this.infoAt = Date.now();
@@ -1000,11 +1053,26 @@
         this.playlist = null;
         this.storyboard = new Storyboard(info.vod && info.vod.previews);
         if (this.mode === 'rewind') this.goLive();
-        if (vodId) this.playlist = (await vodPlaylist(vodId)) || false;
+        if (vodId) this.playlist = info.vod.unlisted ? this.unlisted.url : (await vodPlaylist(vodId)) || false;
         if (this.dead) return;
       }
       if (this.storyboard) this.storyboard.refresh();
       this.updateBuffer();
+    }
+
+    // Twitch lists no VOD for this stream: look for its recording, a few times (it may have just started).
+    async findUnlisted(info) {
+      if (!this.unlisted || this.unlisted.streamId !== info.streamId) {
+        this.dropUnlisted();
+        this.unlisted = { streamId: info.streamId, url: null, tries: 0 };
+      }
+      const u = this.unlisted;
+      if (!u.url && u.tries < 5) { u.tries++; u.url = await unlistedPlaylist(this.login, info); }
+      if (u.url) info.vod = { id: 'unlisted:' + info.streamId, start: info.start, previews: null, unlisted: true };
+    }
+    dropUnlisted() {
+      if (this.unlisted && this.unlisted.url) URL.revokeObjectURL(this.unlisted.url);
+      this.unlisted = null;
     }
 
     // No VOD (or one we can't watch): record the stream locally while the page is open.
@@ -1019,6 +1087,20 @@
       if (want && !this.buffer) {
         this.buffer = new LiveBuffer(this.login, info.streamId, info.start || Date.now());
       }
+      const recId = info.live && info.vod && info.vod.unlisted && store.get('buffer', true)
+        ? `${this.login}:${info.streamId}:chat` : null;
+      if (this.chatRec && this.chatRec.recId !== recId) { this.chatRec.destroy(); this.chatRec = null; }
+      if (recId) {
+        if (!this.chatRec) this.chatRec = new ChatRecorder(this.login, info.vod.start, recId);
+        // listed among the recordings, so that it gets deleted like them
+        RecDB.tx(['recs'], 'readwrite', (t) => t.objectStore('recs').put({ id: recId, login: this.login,
+          streamId: info.streamId, origin: info.vod.start, updated: Date.now(), bytes: 0, discSeq: 0 }))
+          .then(() => RecDB.cleanup(recId, this.login), () => {});
+      }
+    }
+    // The chat we recorded ourselves for what is being played, or null when it comes from the VOD.
+    recordedChat() {
+      return this.source() === 'buffer' ? this.buffer.chat : this.chatRec;
     }
 
     // What the rewind plays: 'vod', 'buffer', or null when nothing is available yet.
@@ -1401,6 +1483,9 @@
       this.chat.hide();
       if (this.buffer) this.buffer.destroy();
       this.buffer = null;
+      if (this.chatRec) this.chatRec.destroy();
+      this.chatRec = null;
+      this.dropUnlisted();
     }
   }
 

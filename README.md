@@ -17,7 +17,8 @@ show the chat from the moment you are watching.
 
 Twitch has its own Stream Rewind, but it only works if you are subscribed to the channel; when Twitch shows
 its own bar, this extension hides its one so you don't get two. Twitch Rewind
-works on any live stream whose channel saves VODs, back to the start of the stream; if the VODs are for
+works on any live stream whose channel saves VODs, back to the start of the stream, even when Twitch does
+not list the VOD of the stream in progress yet; if the VODs are for
 subscribers only, it does too when you are subscribed and signed in. On channels that **don't** save VODs,
 or keep them for subscribers when you aren't one, it falls back to a **local rewind**: it records the
 stream in your browser while you watch, so you can still go back over the part you have seen since you
@@ -53,9 +54,25 @@ visit to another channel, and each channel keeps its own.
    after the stream ends, so during a live the tooltip shows only the time. The extension tries again
    every 5 minutes.
 
+### Recordings Twitch does not list yet
+
+Some channels save VODs, but Twitch does not list the one of the stream in progress (`archiveVideo` is
+`null`). Its recording is usually on Twitch's VOD CDN already. In that case the extension:
+
+1. Reads the channel's latest past VODs from GQL and checks, with a normal playback token, that you can
+   watch the most recent one. If you can't (for example, it is for subscribers only and you are not
+   one), or the channel has no past VODs, it stops here and uses the local rewind. The stream in progress
+   is not listed, so this is the best available sign of who its VOD is for.
+2. Looks for the recording on the CDN hosts of those past VODs, in the folder named after the channel,
+   the stream id and its start time, and plays it from the start of the stream.
+3. Records the live chat while the page is open, because the chat of an unlisted VOD can't be requested:
+   the chat only goes back to when you opened the page.
+
+If there is no recording, it uses the local rewind.
+
 ### Local rewind (channels without VODs)
 
-When a channel does not save VODs (or its VOD is sub-only and you are not subscribed), there is no VOD to
+When a channel does not save VODs (or they are sub-only and you are not subscribed), there is no VOD to
 play. The extension then records the live stream itself:
 
 1. It asks GQL for a `streamPlaybackAccessToken` and reads the live master playlist from
@@ -145,6 +162,8 @@ Settings are kept in `localStorage` on `twitch.tv`:
 - Ad breaks, time with the page closed and network drops are holes in a local recording.
 - Clearing the site data of `twitch.tv` deletes the local recordings, and Chrome may delete them on its
   own when the disk is almost full.
+- When Twitch does not list the VOD of the stream yet, the video goes back to the start but the chat only
+  to when you opened the page.
 - Sub-only VODs can be rewound only if you are subscribed and signed in. The extension does not get
   around that restriction; on a sub-only channel it falls back to the local rewind instead.
 - The last part of the stream (usually under a minute) is not in the VOD yet.
@@ -181,6 +200,8 @@ zip to the Chrome Web Store developer dashboard.
   access token requests, and only to `gql.twitch.tv`.
 - `https://usher.ttvnw.net` and Twitch's VOD CDN: the VOD playlists and segments, only while the rewind
   player is open.
+- When Twitch does not list the VOD of the stream: a few requests to `https://usher.ttvnw.net` and the VOD
+  CDN when the page opens, to look for its recording, and the chat connection described below.
 - On channels without a usable VOD (local rewind): `https://usher.ttvnw.net` and Twitch's live CDN for the
   live playlists and segments, polled while the page is open; and an anonymous, read-only IRC connection
   to `wss://irc-ws.chat.twitch.tv` (as an anonymous `justinfan` user) to record the chat. The
@@ -203,9 +224,10 @@ Twitch Rewind is an independent project. It is not affiliated with, endorsed by 
 Twitch Interactive, Inc. "Twitch" is a trademark of its owner and is used here only to say which
 website the extension works with.
 
-The extension only plays VODs that Twitch already makes available to you in your own browser. It does
-not download, host or redistribute any Twitch content, and it does not bypass DRM, encryption or
-subscriber-only restrictions.
+The extension plays VODs that Twitch makes available to you in your own browser and, when the VOD of the
+stream in progress is not listed yet, its recording on Twitch's CDN, only on channels whose latest VOD
+you can watch. It does not download, host or redistribute any Twitch content, and it does not bypass
+DRM, encryption or subscriber-only restrictions.
 
 Use it at your own risk. Twitch may change its site at any time so that the extension stops working.
 The software is provided "as is", without warranty of any kind (see the [license](LICENSE)).
